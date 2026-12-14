@@ -256,7 +256,22 @@ async function fetchExtraTareas(fecha){
   if(state.demo) return {};
   const {data,error}=await sb.from("dist_extra_tareas").select("*").eq("fecha",fecha).order("created_at");
   if(error) throw error;
-  const m={}; (data||[]).forEach(x=>{ (m[x.hab]=m[x.hab]||[]).push(x); }); return m;
+  const m={}; state.sueltas=[];
+  (data||[]).forEach(x=>{ if(String(x.id||"").includes("|suelta|")) state.sueltas.push(x); else (m[x.hab]=m[x.hab]||[]).push(x); });
+  return m;
+}
+/* tareas extra sueltas que la encargada le asignó a esta camarera (con o sin apto) */
+function sueltasHtml(){
+  const mias=(state.sueltas||[]).filter(x=>x.asignada===state.empleada||x.asignada==="__TODAS__");
+  if(!mias.length) return "";
+  return '<div class="task"><div class="top"><span class="badge b-pextra">Extra</span><b style="margin-left:6px">Tareas extra que te pasó tu encargada</b></div>'+
+    mias.map(x=>'<div class="trow k-pextra'+(x.hecho?' done':'')+'">'+
+      (x.hab?'<div class="meta"><span class="muted">Apto:</span> <b>'+esc(x.hab)+'</b></div>':'')+
+      '<div class="meta" style="font-size:15px">'+esc(x.texto)+'</div>'+
+      '<div class="assignrow">'+(x.hecho
+        ?'<span class="done-tag">✓ Hecho '+hhmm(x.hecho_at)+'</span><button class="btn btn-ghost btn-sm" data-act="exundo" data-id="'+esc(x.id)+'">Deshacer</button>'
+        :'<button class="btn btn-green" data-act="exdone" data-id="'+esc(x.id)+'">Marcar hecho</button>')+
+      '</div></div>').join('')+'</div>';
 }
 async function setExtraDone(id,hecho){
   if(state.demo) return;
@@ -438,12 +453,13 @@ function render_empleada(){
   const mine=state.tasks.filter(t=>{const a=state.asig[keyOf(t)]||"";return a===state.empleada||a==="__TODAS__";});
   const pend=mine.filter(t=>!(state.cierre[keyOf(t)]&&state.cierre[keyOf(t)].declarado));
   const done=mine.filter(t=>(state.cierre[keyOf(t)]&&state.cierre[keyOf(t)].declarado));
-  let list = !mine.length ? '<div class="empty">No tenés tareas asignadas para este día. 🎉</div>'
+  const su=sueltasHtml();
+  let list = !mine.length ? (su?'':'<div class="empty">No tenés tareas asignadas para este día. 🎉</div>')
     : (()=>{const gs=groupTasks(mine);return gs.filter(g=>!groupDone(g)).map(aptCard).join("")+gs.filter(groupDone).map(aptCard).join("");})();
   app.innerHTML=banner()+
     '<button class="backlink" data-act="home">‹ Cambiar de persona</button>'+dateBar()+
     (mine.length?'<div class="prog"><div class="lab"><span>Te quedan <b>'+pend.length+'</b> de '+mine.length+'</span><span>'+done.length+' hechas</span></div>'+
-      '<div class="bar"><i style="width:'+(mine.length?Math.round(done.length/mine.length*100):0)+'%"></i></div></div>':'')+list+myExtrasHtml();
+      '<div class="bar"><i style="width:'+(mine.length?Math.round(done.length/mine.length*100):0)+'%"></i></div></div>':'')+su+list+myExtrasHtml();
 }
 
 /* ══════════════ EVENTOS ══════════════ */
