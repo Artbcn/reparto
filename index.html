@@ -260,9 +260,13 @@ async function fetchExtraTareas(fecha){
   (data||[]).forEach(x=>{ if(String(x.id||"").includes("|suelta|")) state.sueltas.push(x); else (m[x.hab]=m[x.hab]||[]).push(x); });
   return m;
 }
+/* ¿esta tarea es de la camarera elegida? La asignación puede ser "Rosa", "Rosa + Marta" (dos en el mismo apto) o "__TODAS__" */
+function esMia(a){ a=a||""; return a==="__TODAS__"||a.split(" + ").includes(state.empleada); }
+/* con quién comparte el apto (si lo asignaron a dos) */
+function companera(a){ return (a||"").split(" + ").filter(n=>n&&n!==state.empleada).join(" y "); }
 /* tareas extra sueltas que la encargada le asignó a esta camarera (con o sin apto) */
 function sueltasHtml(){
-  const mias=(state.sueltas||[]).filter(x=>x.asignada===state.empleada||x.asignada==="__TODAS__");
+  const mias=(state.sueltas||[]).filter(x=>esMia(x.asignada));
   if(!mias.length) return "";
   return '<div class="task"><div class="top"><span class="badge b-pextra">Extra</span><b style="margin-left:6px">Tareas extra que te pasó tu encargada</b></div>'+
     mias.map(x=>'<div class="trow k-pextra'+(x.hecho?' done':'')+'">'+
@@ -428,7 +432,8 @@ function aptCard(g){
   const habExtraBtn=hab?'<button class="btn btn-ghost btn-sm" data-act="addExtraHab" data-hab="'+esc(hab)+'">📷 Anotar algo extra acá</button>':"";
   const pisoT=g.tasks.find(t=>t.kind==="piso")||{kind:"piso",hab:hab};
   const ctxT=hab?{kind:"piso",hab:hab}:pisoT;
-  return '<div class="task'+(done?' done':'')+'"><div class="top"><span class="apto">'+esc(hab||"—")+'</span></div>'+
+  const con=companera(state.asig[keyOf(g.tasks[0])]);
+  return '<div class="task'+(done?' done':'')+'"><div class="top"><span class="apto">'+esc(hab||"—")+'</span>'+(con?'<span style="margin-left:8px;font-size:13px;font-weight:700;color:#2c5db0;background:#e1ebfb;border-radius:999px;padding:3px 10px">👥 con '+esc(con)+'</span>':'')+'</div>'+
     g.tasks.map(taskRow).join('')+
     (habExtraBtn?'<div class="assignrow" style="margin-top:8px">'+habExtraBtn+'</div>':'')+
     (hab?diariaAptoHtml(ctxT)+extraTareasHtml(ctxT):'')+'</div>';
@@ -450,7 +455,7 @@ function myExtrasHtml(){
 }
 function render_empleada(){
   hTitle.textContent="Hola, "+state.empleada; hSub.textContent="Tus tareas";
-  const mine=state.tasks.filter(t=>{const a=state.asig[keyOf(t)]||"";return a===state.empleada||a==="__TODAS__";});
+  const mine=state.tasks.filter(t=>esMia(state.asig[keyOf(t)]));
   const pend=mine.filter(t=>!(state.cierre[keyOf(t)]&&state.cierre[keyOf(t)].declarado));
   const done=mine.filter(t=>(state.cierre[keyOf(t)]&&state.cierre[keyOf(t)].declarado));
   const su=sueltasHtml();
